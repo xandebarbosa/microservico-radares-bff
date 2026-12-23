@@ -136,7 +136,11 @@ public class DetranService {
      * Consulta os dados de um veículo percorrendo todas as rotas possíveis (/v1/dados, /v2/dados, /v3/dados, /v4/dados)
      * até localizar a placa pesquisada ou esgotar as rotas.
      */
-    @Cacheable(value = "cache-detran-placas", key = "#placa", unless = "#result == null")
+    @Cacheable(
+            value = "cache-detran-placas",
+            key = "#placa != null ? #placa.trim().toUpperCase() : ''",
+            unless = "#result == null"
+    )
     public JsonNode consultarVeiculo(String placa) {
         if (placa == null || placa.isBlank()) {
             return null;

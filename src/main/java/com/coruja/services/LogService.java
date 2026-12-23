@@ -313,6 +313,63 @@ public class LogService {
     }
 
     /**
+     * Busca logs no Elasticsearch correlacionados a um traceId do OpenTelemetry.
+     */
+    public List<LogEntryDTO> findLogsByTraceId(String traceId, int limit) {
+        if (traceId == null || traceId.isBlank()) {
+            return Collections.emptyList();
+        }
+        int safeLimit = Math.min(200, Math.max(1, limit));
+        try {
+            ObjectNode root = objectMapper.createObjectNode();
+            root.put("size", safeLimit);
+
+            ArrayNode sort = root.putArray("sort");
+            sort.addObject().putObject("@timestamp").put("order", "asc");
+
+            ObjectNode boolNode = root.putObject("query").putObject("bool");
+            ArrayNode should = boolNode.putArray("should");
+            should.addObject().putObject("term").put("trace_id.keyword", traceId.trim());
+            should.addObject().putObject("term").put("trace_id", traceId.trim());
+            should.addObject().putObject("term").put("traceId.keyword", traceId.trim());
+            should.addObject().putObject("term").put("traceId", traceId.trim());
+            boolNode.put("minimum_should_match", 1);
+
+            Request request = new Request("POST", "/" + INDEX_PATTERN + "/_search");
+            request.setJsonEntity(objectMapper.writeValueAsString(root));
+
+            Response response = restClient.performRequest(request);
+            JsonNode json = objectMapper.readTree(EntityUtils.toString(response.getEntity()));
+
+            List<LogEntryDTO> logs = new ArrayList<>();
+            JsonNode hits = json.path("hits").path("hits");
+            if (hits.isArray()) {
+                for (JsonNode hit : hits) {
+                    logs.add(mapHitToLogEntry(hit));
+                }
+            }
+            return logs;
+        } catch (Exception e) {
+            log.debug("⚠️ [LogService] Não foi possível consultar logs para traceId={}: {}", traceId, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Verifica se o cluster Elasticsearch está acessível.
+     */
+    public boolean isElasticsearchHealthy() {
+        try {
+            Request request = new Request("GET", "/_cluster/health");
+            Response response = restClient.performRequest(request);
+            int status = response.getStatusLine().getStatusCode();
+            return status >= 200 && status < 300;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * Retorna a URL configurada do Kibana.
      */
     public String getKibanaUrl() {
@@ -436,6 +493,13 @@ public class LogService {
                 ? source.path("message").asText()
                 : source.path("log_message").asText("");
 
+        String traceId = source.has("trace_id")
+                ? source.path("trace_id").asText(null)
+                : source.path("traceId").asText(null);
+        String spanId = source.has("span_id")
+                ? source.path("span_id").asText(null)
+                : source.path("spanId").asText(null);
+
         return LogEntryDTO.builder()
                 .id(id)
                 .timestamp(source.path("@timestamp").asText())
@@ -447,6 +511,8 @@ public class LogService {
                 .threadName(source.path("thread_name").asText(""))
                 .stackTrace(source.path("stack_trace").asText(null))
                 .tag(source.path("tag").asText(""))
+                .traceId(traceId)
+                .spanId(spanId)
                 .extraFields(objectMapper.convertValue(source, Map.class))
                 .build();
     }
