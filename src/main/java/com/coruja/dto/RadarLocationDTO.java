@@ -17,6 +17,7 @@ public class RadarLocationDTO {
     private String rodovia;
     private String km;
     private String praca;
+    private String sentido;
     private Double latitude;
     private Double longitude;
 }

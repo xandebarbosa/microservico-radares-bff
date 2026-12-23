@@ -53,6 +53,10 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/**", "/health").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // ✅ Libera consulta de locais de radares para o microserviço de comboio e mapa
+                        .requestMatchers("/radares/all-locations").permitAll()
+                        // ✅ Libera streaming de comboios em tempo real (SSE)
+                        .requestMatchers("/traffic-convoy/stream").permitAll()
                         // Todos os outros endpoints exigem autenticação
                         .anyRequest().authenticated()
                 )

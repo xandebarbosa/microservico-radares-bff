@@ -200,7 +200,7 @@ public class RadarsBFFController {
      * Orquestra a chamada para todos os microserviços e agrega os resultados próximos
      */
     @GetMapping("/all-locations")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @PreAuthorize("permitAll() or hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<List<RadarLocationDTO>> getRadarLocations() {
         log.info("🌍 [BFF] Buscando todas as localizações de radares para o mapa");
         try {
